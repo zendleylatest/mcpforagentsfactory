@@ -78,6 +78,17 @@ npm test
    On macOS and Linux use forward-slash paths.
 3. Quit Claude Desktop completely and start it again. The token is stored in plain text in this file, so prefer Option A if that matters to you.
 
+### Option C: Claude Code plugin (Code tab or terminal)
+
+This repository is also a plugin marketplace. It works in Claude Code, which includes the **Code** tab of Claude Desktop, and not in the regular Chat tab (use Option A or B there).
+
+```bash
+claude plugin marketplace add <your-github-user>/mcpforagentsfactory
+claude plugin install agents-factory@agents-factory-mcp
+```
+
+Enable the plugin and fill in the token, the repository agents work on, and the workspace folder. The plugin also adds the `agent-workflow` skill, so no Project instructions are needed. After changing `src/`, run `npm run bundle` and commit `plugin/`: the plugin ships a prebuilt `plugin/server.mjs` because installs do not run a build.
+
 ### Link a GitHub repository
 
 - Set `GITHUB_REPO` (`owner/repo` or a repository URL) and `WORKSPACE_DIR`. Use a separate folder for this, either empty (the server clones into it) or an existing clone of that repository. Do not point it at a checkout where you have uncommitted work.
@@ -194,6 +205,8 @@ agentsfactorymcp/
 │   ├── exec.js        Process runner
 │   └── config.js      Environment and redaction
 ├── prompts/system-prompt.md
+├── plugin/            Claude Code plugin (bundled server, skill)
+├── .claude-plugin/    marketplace.json
 ├── scripts/           pack.js, check-syntax.js
 ├── test/              workflow.test.js, http.test.js
 ├── .github/workflows/ci.yml

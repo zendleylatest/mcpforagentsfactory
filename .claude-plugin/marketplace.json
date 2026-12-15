@@ -1,0 +1,14 @@
+{
+  "name": "agents-factory-mcp",
+  "description": "Planner, Designer, Implementer and Gatekeeper workflow for GitHub repositories",
+  "owner": {
+    "name": "Agents Factory MCP Contributors"
+  },
+  "plugins": [
+    {
+      "name": "agents-factory",
+      "source": "./plugin",
+      "description": "Gated four-agent workflow on a GitHub repository, ending in a pull request"
+    }
+  ]
+}

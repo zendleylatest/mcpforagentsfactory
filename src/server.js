@@ -11,6 +11,7 @@
  * stdout carries the protocol; diagnostics go to stderr.
  */
 import fs from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -27,7 +28,10 @@ import { CHECK_NAMES, detectChecks, installDependencies, runCommand } from './ch
 
 const VERSION = '1.0.0';
 const DIFF_CHUNK = 30_000;
-const SYSTEM_PROMPT = new URL('../prompts/system-prompt.md', import.meta.url);
+// src/ and the plugin bundle sit at different depths from the prompt file.
+const SYSTEM_PROMPT = ['../prompts/system-prompt.md', './prompts/system-prompt.md']
+  .map((relative) => new URL(relative, import.meta.url))
+  .find((url) => existsSync(url));
 
 /** The connected repository: { root, repo, baseBranch }. */
 let session = null;

@@ -1,0 +1,42 @@
+{
+  "name": "agents-factory",
+  "version": "1.0.0",
+  "description": "Gated Planner, Designer, Implementer and Gatekeeper workflow on a GitHub repository, ending in a pull request.",
+  "author": {
+    "name": "Agents Factory MCP Contributors"
+  },
+  "license": "MIT",
+  "keywords": ["github", "workflow", "agents", "pull-request"],
+  "userConfig": {
+    "github_token": {
+      "type": "string",
+      "title": "GitHub token",
+      "description": "Fine-grained token for the repository: Contents and Pull requests read/write, Issues read.",
+      "sensitive": true,
+      "required": true
+    },
+    "github_repo": {
+      "type": "string",
+      "title": "GitHub repository",
+      "description": "The repository agents work on, as owner/repo (not this plugin's repository).",
+      "required": true
+    },
+    "workspace_dir": {
+      "type": "directory",
+      "title": "Workspace folder",
+      "description": "An empty folder for the clone, or an existing clone of that repository.",
+      "required": true
+    }
+  },
+  "mcpServers": {
+    "agents-factory": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server.mjs"],
+      "env": {
+        "GITHUB_TOKEN": "${user_config.github_token}",
+        "GITHUB_REPO": "${user_config.github_repo}",
+        "WORKSPACE_DIR": "${user_config.workspace_dir}"
+      }
+    }
+  }
+}

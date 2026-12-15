@@ -80,7 +80,7 @@ before(async () => {
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
-      args: [fileURLToPath(new URL('../src/server.js', import.meta.url))],
+      args: [process.env.SERVER_ENTRY || fileURLToPath(new URL('../src/server.js', import.meta.url))],
       env: {
         ...process.env,
         GITHUB_TOKEN: TOKEN,

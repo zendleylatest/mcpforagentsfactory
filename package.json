@@ -36,6 +36,7 @@
     "test": "node --test",
     "lint": "node scripts/check-syntax.js",
     "validate": "mcpb validate manifest.json",
+    "bundle": "node scripts/bundle.js",
     "pack": "node scripts/pack.js",
     "build": "npm run pack"
   },
@@ -44,6 +45,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@anthropic-ai/mcpb": "^2.1.2"
+    "@anthropic-ai/mcpb": "^2.1.2",
+    "esbuild": "^0.28.2"
   }
 }
