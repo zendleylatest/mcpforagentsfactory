@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "agents-factory": {
+      "command": "node",
+      "args": ["C:\\absolute\\path\\to\\agentsfactorymcp\\src\\server.js"],
+      "env": {
+        "GITHUB_TOKEN": "github_pat_replace_me",
+        "GITHUB_REPO": "your-org/your-repo",
+        "WORKSPACE_DIR": "C:\\absolute\\path\\to\\workspaces\\your-repo"
+      }
+    }
+  }
+}

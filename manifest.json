@@ -1,0 +1,100 @@
+{
+  "manifest_version": "0.3",
+  "name": "agents-factory-mcp",
+  "display_name": "Agents Factory",
+  "version": "1.0.0",
+  "description": "Gated Planner, Designer, Implementer and Gatekeeper workflow on your GitHub repository, ending in a pull request.",
+  "long_description": "Connects Claude to a GitHub repository and enforces a four-role workflow. Each stage is reviewed by a Gatekeeper, failures are routed back to the role that caused them, real build/lint/test commands must pass, and the pull request contains exactly the approved code.",
+  "author": {
+    "name": "Agents Factory MCP Contributors"
+  },
+  "license": "MIT",
+  "keywords": ["github", "workflow", "agents", "code-review", "pull-request"],
+  "server": {
+    "type": "node",
+    "entry_point": "src/server.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/src/server.js"],
+      "env": {
+        "GITHUB_TOKEN": "${user_config.github_token}",
+        "GITHUB_REPO": "${user_config.github_repo}",
+        "WORKSPACE_DIR": "${user_config.workspace_dir}",
+        "BUILD_CMD": "${user_config.build_cmd}",
+        "LINT_CMD": "${user_config.lint_cmd}",
+        "TEST_CMD": "${user_config.test_cmd}"
+      }
+    }
+  },
+  "tools": [
+    { "name": "connect_github_repo", "description": "Connect a GitHub repository to a local workspace" },
+    { "name": "init_task", "description": "Start a task on a new agent/<slug> branch" },
+    { "name": "get_workflow_status", "description": "Show stage locks, feedback and the next role" },
+    { "name": "list_files", "description": "List repository files" },
+    { "name": "read_file", "description": "Read a repository file" },
+    { "name": "write_file", "description": "Create or overwrite a file (IMPLEMENT stage)" },
+    { "name": "edit_file", "description": "Replace a snippet in a file (IMPLEMENT stage)" },
+    { "name": "delete_file", "description": "Delete a file (IMPLEMENT stage)" },
+    { "name": "git_status", "description": "Show the branch and uncommitted changes" },
+    { "name": "git_diff", "description": "Show all changes on the task branch" },
+    { "name": "submit_artifact", "description": "Submit a plan, design or implementation for review" },
+    { "name": "run_project_checks", "description": "Run the project's build, lint and test commands" },
+    { "name": "gatekeeper_verdict", "description": "Approve a stage or route it back to the root cause" },
+    { "name": "create_github_pr", "description": "Commit, push and open a pull request" }
+  ],
+  "prompts": [
+    {
+      "name": "agent_workflow",
+      "description": "Run a task through all four agents and open a PR",
+      "text": "Use the agents-factory tools. Call connect_github_repo, then get_workflow_status, and follow nextAction.role and nextAction.instruction (PLANNER, DESIGNER, IMPLEMENTER, GATEKEEPER) until create_github_pr succeeds. Ask me for the task if none is in progress."
+    }
+  ],
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  },
+  "user_config": {
+    "github_token": {
+      "type": "string",
+      "title": "GitHub token",
+      "description": "Fine-grained token for the repository with Contents and Pull requests (read/write) and Issues (read).",
+      "sensitive": true,
+      "required": true
+    },
+    "github_repo": {
+      "type": "string",
+      "title": "GitHub repository",
+      "description": "owner/repo or repository URL",
+      "required": true
+    },
+    "workspace_dir": {
+      "type": "directory",
+      "title": "Workspace folder",
+      "description": "An empty folder (the repository is cloned into it) or an existing clone of the repository.",
+      "required": true
+    },
+    "build_cmd": {
+      "type": "string",
+      "title": "Build command (optional)",
+      "description": "Overrides the detected build command.",
+      "required": false,
+      "default": ""
+    },
+    "lint_cmd": {
+      "type": "string",
+      "title": "Lint command (optional)",
+      "description": "Overrides the detected lint command.",
+      "required": false,
+      "default": ""
+    },
+    "test_cmd": {
+      "type": "string",
+      "title": "Test command (optional)",
+      "description": "Overrides the detected test command.",
+      "required": false,
+      "default": ""
+    }
+  }
+}

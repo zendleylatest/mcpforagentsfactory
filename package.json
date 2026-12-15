@@ -1,0 +1,49 @@
+{
+  "name": "agents-factory-mcp",
+  "version": "1.0.0",
+  "description": "Local MCP server that orchestrates a gated Planner, Designer, Implementer and Gatekeeper workflow on a GitHub repository and opens a pull request.",
+  "type": "module",
+  "main": "src/server.js",
+  "bin": {
+    "agents-factory-mcp": "src/server.js"
+  },
+  "files": [
+    "src",
+    "prompts",
+    "manifest.json",
+    "claude_desktop_config.json",
+    ".env.example"
+  ],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude",
+    "claude-desktop",
+    "mcpb",
+    "desktop-extension",
+    "github",
+    "agents",
+    "workflow",
+    "pull-request"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "start:http": "node --env-file=.env src/server.js --http",
+    "test": "node --test",
+    "lint": "node scripts/check-syntax.js",
+    "validate": "mcpb validate manifest.json",
+    "pack": "node scripts/pack.js",
+    "build": "npm run pack"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2"
+  }
+}
