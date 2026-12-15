@@ -26,7 +26,7 @@ import * as flow from './state.js';
 import { startHttp } from './http.js';
 import { CHECK_NAMES, detectChecks, installDependencies, runCommand } from './checks.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const DIFF_CHUNK = 30_000;
 // src/ and the plugin bundle sit at different depths from the prompt file.
 const SYSTEM_PROMPT = ['../prompts/system-prompt.md', './prompts/system-prompt.md']
@@ -615,7 +615,8 @@ function createServer() {
       instructions:
         'Gated software workflow. Start with connect_github_repo, then init_task. ' +
         'Every tool result includes nextAction.role (PLANNER, DESIGNER, IMPLEMENTER or GATEKEEPER): ' +
-        'adopt that role and follow nextAction.instruction until create_github_pr succeeds.',
+        'adopt that role and follow nextAction.instruction until create_github_pr succeeds. ' +
+      'When the user describes a new system, app or tool without saying what they want, first offer the intake menu from the agent_workflow prompt.',
     },
   );
   for (const [name, options, callback] of tools) server.registerTool(name, options, callback);

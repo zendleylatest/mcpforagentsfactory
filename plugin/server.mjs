@@ -39582,7 +39582,7 @@ async function installDependencies(root, { force = false } = {}) {
 }
 
 // src/server.js
-var VERSION = "1.0.0";
+var VERSION = "1.1.0";
 var DIFF_CHUNK = 3e4;
 var SYSTEM_PROMPT = ["../prompts/system-prompt.md", "./prompts/system-prompt.md"].map((relative) => new URL(relative, import.meta.url)).find((url2) => existsSync(url2));
 var session = null;
@@ -40090,7 +40090,7 @@ function createServer2() {
   const server = new McpServer(
     { name: "agents-factory-mcp", version: VERSION },
     {
-      instructions: "Gated software workflow. Start with connect_github_repo, then init_task. Every tool result includes nextAction.role (PLANNER, DESIGNER, IMPLEMENTER or GATEKEEPER): adopt that role and follow nextAction.instruction until create_github_pr succeeds."
+      instructions: "Gated software workflow. Start with connect_github_repo, then init_task. Every tool result includes nextAction.role (PLANNER, DESIGNER, IMPLEMENTER or GATEKEEPER): adopt that role and follow nextAction.instruction until create_github_pr succeeds. When the user describes a new system, app or tool without saying what they want, first offer the intake menu from the agent_workflow prompt."
     }
   );
   for (const [name, options, callback] of tools) server.registerTool(name, options, callback);

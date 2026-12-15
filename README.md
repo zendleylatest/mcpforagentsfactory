@@ -9,6 +9,17 @@ A local Model Context Protocol server (Node.js, ESM, stdio or HTTP) that takes a
 | **Implementer** | Edits the code in the cloned workspace |
 | **Gatekeeper** | Reviews every stage; runs build, lint and test and reads the full diff |
 
+## What you get in chat
+
+Describe any system, app or tool and the first reply is a checkbox menu:
+
+- [ ] **Plan**: requirements, steps, affected files, edge cases
+- [ ] **Test**: strategy and test cases
+- [ ] **Design**: one `index.html` file with HTML and Tailwind CSS
+- [ ] **Complete implementation**: the full workflow below, ending in a pull request
+
+Chosen items are delivered in the chat, followed by a **Download as PDF?** offer. The design file has its own Download PDF button. This behaviour lives in [`prompts/system-prompt.md`](prompts/system-prompt.md), so it needs the plugin's `agent-workflow` skill or a Project with that text as instructions. Whether the menu appears as clickable checkboxes or as a text list depends on the client.
+
 ## Workflow
 
 ```mermaid
@@ -52,7 +63,7 @@ npm test
    ```bash
    npm run pack
    ```
-2. In Claude Desktop open **Settings → Extensions → Advanced settings → Install Extension** and choose `dist/agents-factory-mcp-1.0.0.mcpb` (or drag the file onto the Extensions page).
+2. In Claude Desktop open **Settings → Extensions → Advanced settings → Install Extension** and choose `dist/agents-factory-mcp-1.1.0.mcpb` (or drag the file onto the Extensions page).
 3. Fill in **GitHub token**, **GitHub repository** and **Workspace folder**. The token is stored as a sensitive value.
 4. Enable the extension.
 

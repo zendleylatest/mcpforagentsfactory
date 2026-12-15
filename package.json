@@ -1,6 +1,6 @@
 {
   "name": "agents-factory-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Local MCP server that orchestrates a gated Planner, Designer, Implementer and Gatekeeper workflow on a GitHub repository and opens a pull request.",
   "type": "module",
   "main": "src/server.js",

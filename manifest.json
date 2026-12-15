@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "agents-factory-mcp",
   "display_name": "Agents Factory",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Gated Planner, Designer, Implementer and Gatekeeper workflow on your GitHub repository, ending in a pull request.",
   "long_description": "Connects Claude to a GitHub repository and enforces a four-role workflow. Each stage is reviewed by a Gatekeeper, failures are routed back to the role that caused them, real build/lint/test commands must pass, and the pull request contains exactly the approved code.",
   "author": {
@@ -46,7 +46,7 @@
     {
       "name": "agent_workflow",
       "description": "Run a task through all four agents and open a PR",
-      "text": "Use the agents-factory tools. Call connect_github_repo, then get_workflow_status, and follow nextAction.role and nextAction.instruction (PLANNER, DESIGNER, IMPLEMENTER, GATEKEEPER) until create_github_pr succeeds. Ask me for the task if none is in progress."
+      "text": "Offer me the intake menu (plan, test, HTML + Tailwind design, complete implementation) if I only described an idea. For implementations use the agents-factory tools: call connect_github_repo, then get_workflow_status, and follow nextAction.role and nextAction.instruction (PLANNER, DESIGNER, IMPLEMENTER, GATEKEEPER) until create_github_pr succeeds. Ask me for the task if none is in progress."
     }
   ],
   "compatibility": {

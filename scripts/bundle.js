@@ -37,7 +37,7 @@ fs.writeFileSync(
   path.join(skill, 'SKILL.md'),
   `---
 name: agent-workflow
-description: Use when asked to implement a feature, fix a bug or work on a GitHub issue in the connected repository through the agents-factory tools. Runs the Planner, Designer, Implementer and Gatekeeper workflow and opens a pull request.
+description: Use whenever the user talks about building or specifying any system, app, website, tool, feature or bug fix, or works on a GitHub issue. First shows a menu (plan, test, HTML + Tailwind design, complete implementation), delivers the choices in chat with a Download as PDF option, and runs the Planner, Designer, Implementer and Gatekeeper workflow with the agents-factory tools for implementations.
 ---
 
 ${prompt}`,
