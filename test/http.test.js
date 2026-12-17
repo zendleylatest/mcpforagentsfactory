@@ -43,7 +43,7 @@ test('HTTP mode serves tools only on the secret path', async (t) => {
   const client = new Client({ name: 'http-test', version: '1.0.0' });
   await client.connect(new StreamableHTTPClientTransport(url));
   t.after(() => client.close());
-  assert.equal((await client.listTools()).tools.length, 14);
+  assert.equal((await client.listTools()).tools.length, 18);
   const result = await client.callTool({ name: 'git_status', arguments: {} });
   assert.match(result.content[0].text, /Not connected/);
 });

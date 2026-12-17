@@ -56,6 +56,7 @@ function checkEnv() {
   delete env.GITHUB_TOKEN;
   delete env.GH_TOKEN;
   delete env.MCP_HTTP_SECRET;
+  delete env.PANEL_KEY;
   // Set by `node --test`; if inherited, the project's own test run is silently skipped.
   delete env.NODE_TEST_CONTEXT;
   return env;

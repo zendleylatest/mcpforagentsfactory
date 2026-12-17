@@ -42,4 +42,30 @@ description: Use whenever the user talks about building or specifying any system
 
 ${prompt}`,
 );
+const scheduled = read('prompts/scheduled-run.md');
+fs.writeFileSync(path.join(out, 'prompts', 'scheduled-run.md'), scheduled);
+const scheduledSkill = path.join(out, 'skills', 'scheduled-run');
+fs.mkdirSync(scheduledSkill, { recursive: true });
+fs.writeFileSync(
+  path.join(scheduledSkill, 'SKILL.md'),
+  `---
+name: scheduled-run
+description: Use only for unattended scheduled runs, when the request starts with SCHEDULED RUN. Takes the next ready GitHub issue, implements it through the agents-factory workflow and opens a pull request, without asking questions.
+---
+
+${scheduled}`,
+);
+const panelRun = read('prompts/panel-run.md');
+fs.writeFileSync(path.join(out, 'prompts', 'panel-run.md'), panelRun);
+const panelSkill = path.join(out, 'skills', 'panel-run');
+fs.mkdirSync(panelSkill, { recursive: true });
+fs.writeFileSync(
+  path.join(panelSkill, 'SKILL.md'),
+  `---
+name: panel-run
+description: Use only when the request starts with PANEL RUN. Runs the next command from the owner's admin panel through the agents-factory workflow without asking questions.
+---
+
+${panelRun}`,
+);
 console.log('Built plugin/server.mjs, plugin/prompts and plugin/skills.');

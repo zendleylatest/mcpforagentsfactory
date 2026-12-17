@@ -17,6 +17,7 @@ function baseEnv(extra = {}) {
   delete env.GITHUB_TOKEN;
   delete env.GH_TOKEN;
   delete env.MCP_HTTP_SECRET;
+  delete env.PANEL_KEY;
   return env;
 }
 

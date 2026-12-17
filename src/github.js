@@ -47,3 +47,45 @@ export async function openPullRequest(repo, { title, body, head, baseBranch, dra
     return { number: pr.number, url: pr.html_url, existing: true };
   }
 }
+
+const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+
+/**
+ * Open issues carrying the ready label, oldest first. Pull requests, issues that
+ * already have an agent branch open, and (by default) issues written by people
+ * without write access are left out.
+ */
+export async function listReadyIssues(repo, { label, limit = 10, allowExternal = false }) {
+  const query = new URLSearchParams({ labels: label, state: 'open', sort: 'created', direction: 'asc', per_page: '50' });
+  const items = await request('GET', `${base(repo)}/issues?${query}`);
+  const pulls = await request('GET', `${base(repo)}/pulls?state=open&per_page=100`);
+  const heads = pulls.map((pull) => pull.head?.ref ?? '');
+  return items
+    .filter((issue) => !issue.pull_request)
+    .filter((issue) => allowExternal || TRUSTED.has(issue.author_association))
+    .filter((issue) => !heads.some((head) => head.startsWith(`agent/${issue.number}-`)))
+    .slice(0, limit)
+    .map((issue) => ({
+      number: issue.number,
+      title: issue.title,
+      url: issue.html_url,
+      author: issue.user?.login,
+      authorAssociation: issue.author_association,
+      labels: (issue.labels ?? []).map((item) => (typeof item === 'string' ? item : item.name)),
+      updatedAt: issue.updated_at,
+      excerpt: (issue.body ?? '').slice(0, 400),
+    }));
+}
+
+export const commentOnIssue = (repo, number, body) =>
+  request('POST', `${base(repo)}/issues/${number}/comments`, { body });
+
+/** Add one label and remove another (a missing label to remove is fine). */
+export async function swapLabels(repo, number, { remove, add }) {
+  await request('POST', `${base(repo)}/issues/${number}/labels`, { labels: [add] });
+  try {
+    await request('DELETE', `${base(repo)}/issues/${number}/labels/${encodeURIComponent(remove)}`);
+  } catch (error) {
+    if (error.status !== 404) throw error;
+  }
+}

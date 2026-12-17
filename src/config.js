@@ -24,6 +24,10 @@ export function loadConfig(env = process.env) {
       test: clean(env.TEST_CMD),
     },
     checkTimeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 180_000,
+    panelUrl: clean(env.PANEL_URL).replace(/\/+$/, ''),
+    panelKey: clean(env.PANEL_KEY),
+    readyLabel: clean(env.AGENT_READY_LABEL) || 'agent-ready',
+    allowExternalIssues: clean(env.ALLOW_EXTERNAL_ISSUES).toLowerCase() === 'true',
     httpSecret: clean(env.MCP_HTTP_SECRET),
     httpPort: clean(env.MCP_HTTP_PORT) === '' ? 3333 : Number(clean(env.MCP_HTTP_PORT)),
     allowMissingChecks: clean(env.ALLOW_MISSING_CHECKS).toLowerCase() === 'true',
@@ -39,6 +43,7 @@ export function redact(text) {
     const basic = Buffer.from(`x-access-token:${config.token}`).toString('base64');
     out = out.split(config.token).join('***').split(basic).join('***');
   }
+  if (config.panelKey) out = out.split(config.panelKey).join('***');
   if (config.httpSecret) out = out.split(config.httpSecret).join('***');
   return out.replace(/(https?:\/\/)[^/\s:@]+(:[^/\s@]*)?@/g, '$1');
 }

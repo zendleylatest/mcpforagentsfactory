@@ -78,6 +78,19 @@ export function log(state, event, details = {}) {
   state.history.push({ at: new Date().toISOString(), event, ...details });
 }
 
+const CHECKLISTS = { PLAN: ['plan'], DESIGN: ['design'], IMPLEMENT: ['develop', 'test'] };
+
+/** The owner's checklist items that apply to a stage. */
+export const checklistFor = (state, stage) => CHECKLISTS[stage].flatMap((name) => state.checklists?.[name] ?? []);
+
+/** Approval needs every item, passed and with evidence. */
+export function assertChecklist(state, stage, answers = []) {
+  const open = checklistFor(state, stage).filter(
+    (item) => !answers.some((answer) => answer.item === item && answer.passed && answer.evidence.trim().length >= 5),
+  );
+  if (open.length) throw new Error(`Cannot approve: checklist items not passed with evidence: ${open.join(' | ')}`);
+}
+
 export function missingSections(stage, content) {
   const headings = [...content.matchAll(/^#{1,6}\s+(.+?)\s*$/gm)].map((match) => match[1].toLowerCase());
   return REQUIRED_SECTIONS[stage].filter(
@@ -130,17 +143,22 @@ export function nextAction(state) {
   if (state.phase === 'COMPLETED') {
     return { role: 'NONE', instruction: `Task complete: ${state.pullRequest?.url}. Call init_task for a new task.` };
   }
+  if (state.phase === 'BLOCKED') {
+    return { role: 'NONE', instruction: 'The task is blocked until a human answers on the issue. Call list_issues or init_task for other work.' };
+  }
   if (state.phase === 'READY_FOR_PR') {
     return { role: 'GATEKEEPER', instruction: 'All stages are approved. Call create_github_pr.' };
   }
   const stage = state.phase;
   const { status, feedback } = state.stages[stage];
+  const items = checklistFor(state, stage);
+  const checklist = items.length ? { checklist: items } : {};
   if (status === 'IN_REVIEW') {
     const extra =
       stage === 'IMPLEMENT'
         ? ' First call run_project_checks, then read the whole git_diff, then give your verdict.'
         : '';
-    return { role: 'GATEKEEPER', instruction: `Review the ${stage} artifact critically.${extra} Call gatekeeper_verdict.` };
+    return { role: 'GATEKEEPER', instruction: `Review the ${stage} artifact critically.${extra} Call gatekeeper_verdict.`, ...checklist };
   }
   const work = {
     PLAN: 'Explore the repository with list_files and read_file, then submit the plan with submit_artifact.',
@@ -151,6 +169,7 @@ export function nextAction(state) {
     role: ROLES[stage],
     instruction: `${work[stage]} Required headings: ${REQUIRED_SECTIONS[stage].join(', ')}.`,
     ...(feedback ? { gatekeeperFeedback: feedback } : {}),
+    ...checklist,
   };
 }
 

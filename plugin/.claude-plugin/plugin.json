@@ -1,41 +1,66 @@
 {
   "name": "agents-factory",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "description": "Gated Planner, Designer, Implementer and Gatekeeper workflow on a GitHub repository, ending in a pull request.",
   "author": {
     "name": "Agents Factory MCP Contributors"
   },
   "license": "MIT",
-  "keywords": ["github", "workflow", "agents", "pull-request"],
+  "keywords": [
+    "github",
+    "workflow",
+    "agents",
+    "pull-request"
+  ],
   "userConfig": {
     "github_token": {
       "type": "string",
       "title": "GitHub token",
-      "description": "Fine-grained token for the repository: Contents and Pull requests read/write, Issues read.",
+      "description": "Fine-grained token for the repository: Contents, Pull requests and Issues, all read/write.",
       "sensitive": true,
       "required": true
     },
     "github_repo": {
       "type": "string",
       "title": "GitHub repository",
-      "description": "The repository agents work on, as owner/repo (not this plugin's repository).",
-      "required": true
+      "description": "owner/repo the agents work on. Leave empty when commands come from the admin panel.",
+      "required": false,
+      "default": ""
     },
     "workspace_dir": {
       "type": "directory",
       "title": "Workspace folder",
-      "description": "An empty folder for the clone, or an existing clone of that repository.",
+      "description": "An empty folder or clone. With the admin panel: a folder that will hold one clone per app.",
       "required": true
+    },
+    "panel_url": {
+      "type": "string",
+      "title": "Admin panel URL (optional)",
+      "description": "For example https://agents-factory-panel.<you>.workers.dev",
+      "required": false,
+      "default": ""
+    },
+    "panel_key": {
+      "type": "string",
+      "title": "Admin panel agent key (optional)",
+      "description": "The AGENT_KEY secret of the panel.",
+      "sensitive": true,
+      "required": false,
+      "default": ""
     }
   },
   "mcpServers": {
     "agents-factory": {
       "command": "node",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/server.mjs"],
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/server.mjs"
+      ],
       "env": {
         "GITHUB_TOKEN": "${user_config.github_token}",
         "GITHUB_REPO": "${user_config.github_repo}",
-        "WORKSPACE_DIR": "${user_config.workspace_dir}"
+        "WORKSPACE_DIR": "${user_config.workspace_dir}",
+        "PANEL_URL": "${user_config.panel_url}",
+        "PANEL_KEY": "${user_config.panel_key}"
       }
     }
   }

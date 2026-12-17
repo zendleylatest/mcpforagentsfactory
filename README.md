@@ -46,7 +46,7 @@ A rejection re-opens the root-cause stage and re-locks every stage after it. Cod
 
 - Node.js 18 or later, and npm
 - Git 2.31 or later on `PATH`
-- A GitHub [fine-grained personal access token](https://github.com/settings/personal-access-tokens) for the target repository with **Contents: read and write**, **Pull requests: read and write** and **Issues: read**
+- A GitHub [fine-grained personal access token](https://github.com/settings/personal-access-tokens) for the target repository with **Contents**, **Pull requests** and **Issues**, all read and write
 
 ## Setup
 
@@ -63,7 +63,7 @@ npm test
    ```bash
    npm run pack
    ```
-2. In Claude Desktop open **Settings → Extensions → Advanced settings → Install Extension** and choose `dist/agents-factory-mcp-1.1.0.mcpb` (or drag the file onto the Extensions page).
+2. In Claude Desktop open **Settings → Extensions → Advanced settings → Install Extension** and choose `dist/agents-factory-mcp-1.3.0.mcpb` (or drag the file onto the Extensions page).
 3. Fill in **GitHub token**, **GitHub repository** and **Workspace folder**. The token is stored as a sensitive value.
 4. Enable the extension.
 
@@ -132,12 +132,32 @@ claude.ai cannot start a local process, so it needs the server over HTTPS. HTTP 
 
 Tunnelled requests time out after about 100 seconds. Run slow checks one at a time (`only`). Run one client at a time against a workspace.
 
+## Unattended runs
+
+Put the work in the backlog instead of the schedule: one GitHub issue per product or feature, with the label `agent-ready`. A scheduler then sends the same prompt every time and each run handles **one issue**:
+
+1. resume an unfinished task, otherwise `list_issues` and `init_task` with the first issue
+2. run Planner, Designer, Implementer and Gatekeeper
+3. open the PR; the issue moves from `agent-ready` to `agent-in-review`, so it is not picked twice
+4. if the requirement is unclear or review keeps failing, `comment_on_issue` with `blocked` moves it to `agent-blocked` and the next run continues with other work
+
+Use the `scheduled_run` prompt, the `scheduled-run` skill in the plugin, or paste [`prompts/scheduled-run.md`](prompts/scheduled-run.md) into a Claude Desktop scheduled task, a cloud schedule, or `claude -p` run by Task Scheduler or cron. The prompt ends every run with `RESULT: PR <url>`, `BLOCKED #n`, `NOTHING_TO_DO` or `ERROR`.
+
+Safeguards: only issues from the owner, members and collaborators are listed (a label is the approval gate; see `ALLOW_EXTERNAL_ISSUES`), issues that already have an `agent/<n>-...` pull request are skipped, and the prompt forbids merging. Nothing merges on its own, so you review every PR. Use a token limited to the repositories involved, run unattended jobs on a machine you can afford to lose, and remember each run uses your Claude usage. One server instance serves one repository.
+
+## Admin panel
+
+[`panel/`](panel/README.md) is a private web panel for sending commands to your laptop: apps, checklists, a command queue and an animated view of the four agents. It adds the `next_job` and `finish_job` tools, enabled by `PANEL_URL` and `PANEL_KEY`.
+
 ## Tools
 
 | Tool | Purpose | Allowed |
 | --- | --- | --- |
 | `connect_github_repo` | Clone or fetch the repository | Any time |
 | `init_task` | Create `agent/<task-slug>` from the default branch, open PLAN | No unfinished task |
+| `next_job`, `finish_job` | Claim or end an admin panel command | Panel configured |
+| `list_issues` | Backlog: open issues with the ready label | Any time |
+| `comment_on_issue` | Comment on the task issue, or park it as blocked | Task from an issue |
 | `get_workflow_status` | Stages, feedback, next role | Any time |
 | `list_files`, `read_file` | Explore the repository | Any time |
 | `write_file`, `edit_file`, `delete_file` | Change code | IMPLEMENT only |
@@ -179,6 +199,8 @@ Node dependencies are installed automatically when `node_modules` is missing.
 | `GITHUB_REPO` | yes, or pass `repo` to the tool | `owner/repo` or URL |
 | `WORKSPACE_DIR` | yes, or pass `workspaceDir` | Absolute path of the local clone |
 | `BUILD_CMD`, `LINT_CMD`, `TEST_CMD` | no | Override detected checks |
+| `AGENT_READY_LABEL` | no | Label that marks issues for agents, default `agent-ready` |
+| `ALLOW_EXTERNAL_ISSUES` | no | `true` also accepts issues from people without write access |
 | `CHECK_TIMEOUT_MS` | no | Per-command limit, default `180000` |
 | `ALLOW_MISSING_CHECKS` | no | `true` allows approval when there are no checks |
 | `GITHUB_SERVER_URL`, `GITHUB_API_URL` | no | GitHub Enterprise Server |

@@ -7,3 +7,5 @@ build/
 dist/
 *.mcpb
 *.log
+panel/.dev.vars
+.wrangler/

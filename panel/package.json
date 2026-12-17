@@ -1,0 +1,15 @@
+{
+  "name": "agents-factory-panel",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:local": "wrangler d1 execute agents-factory --local --file=schema.sql",
+    "db:remote": "wrangler d1 execute agents-factory --remote --file=schema.sql",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.172.1"
+  }
+}

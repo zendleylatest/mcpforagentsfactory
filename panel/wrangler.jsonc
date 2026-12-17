@@ -1,0 +1,14 @@
+{
+  "name": "agents-factory-panel",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-06-01",
+  "assets": { "directory": "public" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "agents-factory",
+      // Replace with the id printed by: npx wrangler d1 create agents-factory
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}

@@ -45,6 +45,26 @@ async function fails(name, args, pattern) {
   assert.match(result.error ?? '(succeeded)', pattern, name);
 }
 
+const issue = (number, title, association, extra = {}) => ({
+  number,
+  title,
+  body: `${title} body`,
+  html_url: `https://example.test/issues/${number}`,
+  user: { login: 'someone' },
+  author_association: association,
+  labels: [{ name: 'agent-ready' }],
+  updated_at: '2026-01-01T00:00:00Z',
+  ...extra,
+});
+const ISSUES = [
+  issue(7, 'Add greeting', 'OWNER'),
+  issue(8, 'Needs input', 'MEMBER'),
+  issue(9, 'Has open PR', 'OWNER'),
+  issue(10, 'From a stranger', 'NONE'),
+  issue(11, 'A pull request', 'OWNER', { pull_request: {} }),
+];
+const apiCalls = [];
+
 const PLAN = '## Steps\n1. Add a greet function and its test.\n\n## Affected files\n- src/greet.js\n\n## Edge cases\n- Empty name falls back to "world".';
 const DESIGN = '## Architecture\nOne pure module exporting greet().\n\n## Data flow\nname string in, greeting string out.\n\n## Interface design\ngreet(name?: string): string';
 const IMPLEMENT = '## Changes\nAdded src/greet.js with the greet function.\n\n## Testing\ncheck.js asserts both the default and a named greeting.';
@@ -69,6 +89,16 @@ before(async () => {
       if (request.method === 'POST' && request.url === '/repos/acme/demo/pulls') {
         pullRequests.push(JSON.parse(body));
         response.writeHead(201).end(JSON.stringify({ number: 1, html_url: 'https://example.test/pr/1' }));
+      } else if (request.method === 'GET' && request.url.startsWith('/repos/acme/demo/issues?')) {
+        response.writeHead(200).end(JSON.stringify(ISSUES));
+      } else if (request.method === 'GET' && request.url === '/repos/acme/demo/pulls?state=open&per_page=100') {
+        response.writeHead(200).end(JSON.stringify([{ head: { ref: 'agent/9-already-open' } }]));
+      } else if (request.method === 'GET' && /^\/repos\/acme\/demo\/issues\/\d+$/.test(request.url)) {
+        const found = ISSUES.find((item) => request.url.endsWith(`/${item.number}`));
+        response.writeHead(found ? 200 : 404).end(JSON.stringify(found ?? { message: 'Not Found' }));
+      } else if (/^\/repos\/acme\/demo\/issues\/\d+\/(comments|labels)/.test(request.url)) {
+        apiCalls.push(`${request.method} ${request.url} ${body}`);
+        response.writeHead(request.method === 'POST' ? 201 : 200).end('[]');
       } else {
         response.writeHead(404).end('{"message":"Not Found"}');
       }
@@ -108,8 +138,8 @@ test('full workflow with stage locks and root-cause routing', async () => {
   assert.match(prompt.messages[0].content.text, /GATEKEEPER/);
 
   assert.equal((await ok('connect_github_repo')).action, 'cloned');
-  const task = await ok('init_task', { title: 'Add greeting' });
-  assert.equal(task.branch, 'agent/add-greeting');
+  const task = await ok('init_task', { issueNumber: 7 });
+  assert.equal(task.branch, 'agent/7-add-greeting');
   assert.deepEqual(task.detectedChecks, ['test']);
 
   // Stages cannot be skipped.
@@ -163,14 +193,34 @@ test('full workflow with stage locks and root-cause routing', async () => {
 
   const result = await ok('create_github_pr', { title: 'Add greeting' });
   assert.equal(result.pullRequest.url, 'https://example.test/pr/1');
-  assert.equal(pullRequests[0].head, 'agent/add-greeting');
+  assert.equal(pullRequests[0].head, 'agent/7-add-greeting');
+  assert.match(pullRequests[0].body, /Closes #7/);
+  assert.match(result.issueLabels, /agent-in-review/);
+  assert.match(apiCalls.join('\n'), /POST .*issues\/7\/labels .*agent-in-review/);
+  assert.match(apiCalls.join('\n'), /DELETE .*issues\/7\/labels\/agent-ready/);
   assert.equal(pullRequests[0].base, 'main');
-  assert.equal(git(remote, 'show', 'agent/add-greeting:src/greet.js').includes('Hello,'), true);
-  assert.equal(git(remote, 'ls-tree', '-r', '--name-only', 'agent/add-greeting').includes('.workflow'), false);
+  assert.equal(git(remote, 'show', 'agent/7-add-greeting:src/greet.js').includes('Hello,'), true);
+  assert.equal(git(remote, 'ls-tree', '-r', '--name-only', 'agent/7-add-greeting').includes('.workflow'), false);
   assert.equal((await ok('get_workflow_status')).phase, 'COMPLETED');
 
   // The next task branches from the default branch, not the previous task.
   const second = await ok('init_task', { title: 'Add greeting' });
-  assert.equal(second.branch, 'agent/add-greeting-2');
+  assert.equal(second.branch, 'agent/add-greeting');
   assert.equal(fs.existsSync(path.join(workspace, 'src', 'greet.js')), false);
+
+  // Backlog: trusted issues only, none that already have an agent PR or are PRs themselves.
+  const backlog = await ok('list_issues');
+  assert.deepEqual(backlog.issues.map((item) => item.number), [7, 8]);
+  await fails('comment_on_issue', { body: 'cannot do this one' }, /did not start from an issue/);
+
+  // Ambiguous requirement: park the issue and let the next run move on.
+  const third = await ok('init_task', { issueNumber: 8, abandonCurrent: true });
+  assert.equal(third.branch, 'agent/8-needs-input');
+  assert.equal((await ok('comment_on_issue', { body: 'Which currency should prices use?', blocked: true })).blocked, true);
+  const calls = apiCalls.join('\n');
+  assert.match(calls, /POST .*issues\/8\/labels .*agent-blocked/);
+  assert.match(calls, /DELETE .*issues\/8\/labels\/agent-ready/);
+  assert.match(calls, /POST .*issues\/8\/comments .*Which currency/);
+  assert.equal((await ok('get_workflow_status')).phase, 'BLOCKED');
+  assert.equal((await ok('init_task', { title: 'Another job' })).branch, 'agent/another-job');
 });

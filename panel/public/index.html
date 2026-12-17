@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agents Factory Panel</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <form id="login" class="card login" hidden>
+    <h1>Agents Factory</h1>
+    <label>Password<input type="password" id="password" autocomplete="current-password" required></label>
+    <button class="primary">Sign in</button>
+    <p class="error" id="login-error" role="alert"></p>
+  </form>
+
+  <div id="main" hidden>
+    <header>
+      <h1>Agents Factory</h1>
+      <p id="notice" class="error" role="alert"></p>
+      <button id="logout">Sign out</button>
+    </header>
+    <main>
+      <aside>
+        <section class="card">
+          <h2>Apps</h2>
+          <ul id="apps" class="list"></ul>
+          <button id="new-app">+ New app</button>
+        </section>
+        <form id="app-form" class="card" hidden>
+          <h2 id="app-form-title">New app</h2>
+          <label>Name<input name="name" required maxlength="100"></label>
+          <label>GitHub repository<input name="repo" placeholder="owner/name" required></label>
+          <label>About the app<textarea name="description" rows="4"></textarea></label>
+          <p class="hint">Checklists: one item per line. The Gatekeeper must pass every item with evidence.</p>
+          <label>Planning checklist<textarea name="plan" rows="3"></textarea></label>
+          <label>Design checklist<textarea name="design" rows="3"></textarea></label>
+          <label>Development checklist<textarea name="develop" rows="3"></textarea></label>
+          <label>Testing checklist<textarea name="test" rows="3"></textarea></label>
+          <div class="row">
+            <button class="primary">Save app</button>
+            <button type="button" id="close-form">Close</button>
+          </div>
+        </form>
+        <form id="command-form" class="card">
+          <h2>Command</h2>
+          <label>App<select id="command-app" required></select></label>
+          <label>What should the agents do?<textarea id="command" rows="4" required placeholder="Build a login page with email and password validation"></textarea></label>
+          <button class="primary">Send to agents</button>
+        </form>
+        <section class="card">
+          <h2>Commands</h2>
+          <ul id="jobs" class="list"></ul>
+        </section>
+      </aside>
+
+      <div class="stage-column">
+        <section class="card">
+          <div class="row between">
+            <h2 id="flow-title">Select a command</h2>
+            <button id="replay" hidden>Replay</button>
+          </div>
+          <svg id="flow" viewBox="0 0 800 420" role="img" aria-label="Flow of work between the four agents">
+            <path class="wire" d="M140 90 H400"/>
+            <path class="wire" d="M400 90 H660"/>
+            <path class="wire" d="M140 90 L400 320"/>
+            <path class="wire" d="M400 90 V320"/>
+            <path class="wire" d="M660 90 L400 320"/>
+            <g class="agent" data-role="PLANNER" transform="translate(140 90)"><circle r="54"/><text y="-2">Planner</text><text class="sub" y="18">plan</text></g>
+            <g class="agent" data-role="DESIGNER" transform="translate(400 90)"><circle r="54"/><text y="-2">Designer</text><text class="sub" y="18">design</text></g>
+            <g class="agent" data-role="IMPLEMENTER" transform="translate(660 90)"><circle r="54"/><text y="-2">Implementer</text><text class="sub" y="18">code</text></g>
+            <g class="agent" data-role="GATEKEEPER" transform="translate(400 320)"><circle r="62"/><text y="-2">Gatekeeper</text><text class="sub" y="18">review + test</text></g>
+            <circle id="packet" r="11" cx="-40" cy="-40"/>
+          </svg>
+          <p id="speech" class="speech" aria-live="polite">Events appear here as the laptop works.</p>
+        </section>
+        <section class="card">
+          <h2>Checklist results</h2>
+          <ul id="checklist" class="list"></ul>
+        </section>
+        <section class="card">
+          <h2>Timeline</h2>
+          <ol id="timeline" class="timeline"></ol>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="app.js" type="module"></script>
+</body>
+</html>
