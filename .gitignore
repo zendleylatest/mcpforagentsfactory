@@ -8,4 +8,4 @@ dist/
 *.mcpb
 *.log
 panel/.dev.vars
-.wrangler/
+panel/data/

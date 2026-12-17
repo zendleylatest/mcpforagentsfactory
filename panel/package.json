@@ -3,13 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": {
-    "db:local": "wrangler d1 execute agents-factory --local --file=schema.sql",
-    "db:remote": "wrangler d1 execute agents-factory --remote --file=schema.sql",
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+  "engines": {
+    "node": ">=22.9"
   },
-  "devDependencies": {
-    "wrangler": "^4.172.1"
+  "scripts": {
+    "setup": "node scripts/setup.js",
+    "start": "node --env-file-if-exists=.env server.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "mongoose": "^9.13.6"
   }
 }

@@ -1,12 +1,13 @@
 /**
- * End to end: the real panel Worker (wrangler dev, local D1) and the real MCP
- * server, with a local git remote and a fake GitHub API.
- *   npm run test:panel     (needs "npm ci" in the root and in panel/)
+ * End to end: the real panel server and the real MCP server, with a local git
+ * remote and a fake GitHub API.
+ *   npm run test:panel
  */
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -15,9 +16,33 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 const panelDir = fileURLToPath(new URL('..', import.meta.url));
 const serverEntry = fileURLToPath(new URL('../../src/server.js', import.meta.url));
-const wrangler = path.join(panelDir, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'agents-panel-'));
-const persist = process.env.PERSIST || path.join(temp, 'd1');
+// A throwaway MongoDB: TEST_MONGODB_URI if given, else a temporary local mongod.
+const MONGO_PORT = 27999;
+const windowsMongod = 'C:/Program Files/MongoDB/Server/8.0/bin/mongod.exe';
+const mongodBin = process.env.MONGOD_BIN || (fs.existsSync(windowsMongod) ? windowsMongod : 'mongod');
+let mongod;
+if (!process.env.TEST_MONGODB_URI) {
+  fs.mkdirSync(path.join(temp, 'mongo'));
+  mongod = spawn(mongodBin, ['--dbpath', path.join(temp, 'mongo'), '--port', String(MONGO_PORT), '--bind_ip', '127.0.0.1'], {
+    stdio: 'ignore',
+  });
+}
+// A first start on Windows can take half a minute.
+if (mongod) {
+  const listening = () =>
+    new Promise((resolve) => {
+      const socket = net.connect(MONGO_PORT, '127.0.0.1');
+      socket.once('connect', () => resolve(Boolean(socket.end())));
+      socket.once('error', () => resolve(false));
+    });
+  for (let attempt = 0; !(await listening()); attempt += 1) {
+    assert.ok(attempt < 180 && mongod.exitCode === null, 'MongoDB did not start');
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+const MONGODB_URI = process.env.TEST_MONGODB_URI || `mongodb://127.0.0.1:${MONGO_PORT}`;
+const MONGODB_DB = `panel_e2e_${process.pid}`;
 const PORT = 8799;
 const BASE = `http://127.0.0.1:${PORT}`;
 const SECRETS = { ADMIN_PASSWORD: 'correct horse battery', SESSION_SECRET: 's'.repeat(40), AGENT_KEY: 'k'.repeat(40) };
@@ -46,18 +71,12 @@ const api = http.createServer((request, response) => {
 });
 await new Promise((resolve) => api.listen(0, '127.0.0.1', resolve));
 
-const local = ['--local', '--persist-to', persist];
-const schema = spawnSync(process.execPath, [wrangler, 'd1', 'execute', 'agents-factory', ...local, '--file=schema.sql'], {
-  cwd: panelDir,
-  encoding: 'utf8',
+const panel = spawn(process.execPath, [path.join(panelDir, 'server.js')], {
+  env: { ...process.env, ...SECRETS, PORT: String(PORT), MONGODB_URI, MONGODB_DB },
+  stdio: ['ignore', 'ignore', 'pipe'],
 });
-assert.equal(schema.status, 0, schema.stderr);
-
-const vars = Object.entries(SECRETS).flatMap(([name, value]) => ['--var', `${name}:${value}`]);
-const panel = spawn(process.execPath, [wrangler, 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--persist-to', persist, ...vars], {
-  cwd: panelDir,
-  stdio: 'ignore',
-});
+let panelErrors = '';
+panel.stderr.on('data', (chunk) => (panelErrors += chunk));
 let client;
 
 const owner = async (route, { method = 'GET', body, cookie } = {}) => {
@@ -84,7 +103,7 @@ const ok = async (name, args) => {
 try {
   for (let attempt = 0; ; attempt += 1) {
     if (await fetch(`${BASE}/api/apps`).then(() => true, () => false)) break;
-    assert.ok(attempt < 120, 'panel did not start');
+    assert.ok(attempt < 120 && panel.exitCode === null, `panel did not start: ${panelErrors.slice(0, 1500)}`);
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
 
@@ -92,6 +111,9 @@ try {
   assert.equal(page.status, 200);
   assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'self'/);
   assert.equal((await owner('apps')).status, 401);
+  for (const secret of ['/.env', '/server.js', '/src/config/env.js', '/..%2fserver.js']) {
+    assert.equal((await fetch(`${BASE}${secret}`)).status, 404, secret);
+  }
   assert.equal((await fetch(`${BASE}/api/agent/claim`, { method: 'POST', headers: { Authorization: 'Bearer wrong' } })).status, 401);
   const login = await owner('login', { method: 'POST', body: { password: SECRETS.ADMIN_PASSWORD } });
   assert.equal(login.status, 200);
@@ -192,7 +214,9 @@ try {
 } finally {
   await client?.close();
   api.close();
-  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(panel.pid), '/T', '/F'], { stdio: 'ignore' });
-  else panel.kill();
+  panel.kill();
+  await new Promise((resolve) => (panel.exitCode === null && panel.signalCode === null ? panel.once('exit', resolve) : resolve()));
+  mongod?.kill();
+  if (mongod) await new Promise((resolve) => (mongod.exitCode === null && mongod.signalCode === null ? mongod.once('exit', resolve) : resolve()));
   fs.rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 }

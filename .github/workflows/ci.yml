@@ -24,3 +24,19 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run pack
+  panel:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:8
+        ports: ['27017:27017']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm ci --prefix panel
+      - run: npm run test:panel
+        env:
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27017
