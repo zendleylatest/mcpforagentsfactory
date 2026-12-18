@@ -121,6 +121,13 @@ try {
   const cookie = login.cookie.split(';')[0];
   assert.equal((await owner('apps', { cookie: `${cookie.slice(0, -1)}0x` })).status, 401);
 
+  // Ready-made checklists: five per stage, editable, and resettable.
+  const defaults = (await owner('checklists', { cookie })).data;
+  assert.deepEqual(Object.values(defaults).map((items) => items.length), [5, 5, 5, 5]);
+  const changed = await owner('checklists', { method: 'PUT', cookie, body: { checklists: { plan: ['Only one'] } } });
+  assert.deepEqual(changed.data.plan, ['Only one']);
+  assert.equal((await owner('checklists', { method: 'PUT', cookie, body: { reset: true } })).data.plan.length, 5);
+
   const checklists = { plan: ['Covers an empty name'], test: ['Default greeting is tested'] };
   const app = await owner('apps', { method: 'POST', cookie, body: { name: 'Demo', repo: 'acme/demo', description: 'Greeting app', checklists } });
   assert.equal(app.status, 201);

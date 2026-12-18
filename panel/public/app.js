@@ -1,32 +1,20 @@
-// All server text is rendered with textContent, never as HTML.
-const $ = (selector) => document.querySelector(selector);
-const el = (tag, props = {}, ...children) => {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children.filter(Boolean));
-  return node;
-};
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const POSITIONS = { PLANNER: [140, 90], DESIGNER: [400, 90], IMPLEMENTER: [660, 90], GATEKEEPER: [400, 320] };
-const LISTS = ['plan', 'design', 'develop', 'test'];
+// Router, data and screens.
+import { $, el, badge } from './dom.js';
+import * as flow from './flow.js';
 
-// Lists are rebuilt only when their data changes, so clicks and focus are not lost.
-const drawn = {};
-function changed(name, value) {
-  const next = JSON.stringify(value);
-  if (drawn[name] === next) return false;
-  drawn[name] = next;
-  return true;
-}
+const LISTS = [
+  ['plan', 'Planning'],
+  ['design', 'Design'],
+  ['develop', 'Development'],
+  ['test', 'Testing'],
+];
+const TITLES = { dashboard: 'Dashboard', apps: 'Apps', commands: 'Commands', flow: 'Live flow', checklists: 'Checklists' };
+const ACTIVE = ['queued', 'running'];
 
 let apps = [];
 let jobs = [];
 let editing = null;
-let selected = null;
-let events = [];
-let lastEvent = 0;
-let playlist = [];
-let playing = false;
-let playback = 0;
+let signedIn = false;
 
 async function api(path, { method = 'GET', body } = {}) {
   const response = await fetch(`/api/${path}`, {
@@ -40,10 +28,15 @@ async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
-const report = (error) => ($('#notice').textContent = error.message);
+function report(error) {
+  $('#notice').textContent = error.message;
+  $('#notice').hidden = false;
+}
+
+/** Wrap an event handler: clear the last error and show a new one. */
 const run = (action) => async (event) => {
   event?.preventDefault();
-  $('#notice').textContent = '';
+  $('#notice').hidden = true;
   try {
     await action(event);
   } catch (error) {
@@ -52,191 +45,250 @@ const run = (action) => async (event) => {
 };
 
 function showLogin() {
+  signedIn = false;
   $('#main').hidden = true;
   $('#login').hidden = false;
+}
+
+// Tables are rebuilt only when their data changes, so clicks and focus are not lost.
+const drawn = {};
+function fill(selector, key, rows, empty, columns) {
+  const next = JSON.stringify(key);
+  if (drawn[selector] === next) return;
+  drawn[selector] = next;
+  $(selector).replaceChildren(
+    ...(rows.length ? rows : [el('tr', {}, el('td', { colSpan: columns, className: 'hint', textContent: empty }))]),
+  );
+}
+
+const cell = (...children) => el('td', {}, ...children);
+const link = (href, textContent, className = '') => el('a', { href, textContent, className });
+const externalLink = (href, textContent) => el('a', { href, textContent, target: '_blank', rel: 'noopener noreferrer' });
+
+/* ---------------------------------------------------------------- screens */
+
+function renderDashboard() {
+  const count = (...statuses) => jobs.filter((job) => statuses.includes(job.status)).length;
+  const stats = [
+    ['Apps', apps.length],
+    ['Queued', count('queued')],
+    ['Running', count('running')],
+    ['Done', count('done')],
+    ['Need your attention', count('blocked', 'failed')],
+  ];
+  $('#stats').replaceChildren(
+    ...stats.map(([label, value]) =>
+      el('div', { className: 'card' }, el('strong', { textContent: value }), el('span', { className: 'hint', textContent: label })),
+    ),
+  );
+  const recent = jobs.slice(0, 8);
+  fill(
+    '#recent', recent,
+    recent.map((job) =>
+      el('tr', {},
+        cell(link(`#/flow/${job.id}`, `#${job.id}`)),
+        cell(job.app_name),
+        cell(job.command.slice(0, 120)),
+        cell(badge(job.status)),
+      ),
+    ),
+    'No commands yet. Add an app to begin.', 4,
+  );
+}
+
+function renderApps() {
+  const last = (app) => jobs.find((job) => job.app_id === app.id)?.status ?? 'new';
+  fill(
+    '#apps', [apps, apps.map(last)],
+    apps.map((app) =>
+      el('tr', {},
+        cell(el('strong', { textContent: app.name }), app.paused && el('div', { className: 'hint', textContent: 'paused' })),
+        cell(externalLink(`https://github.com/${app.repo}`, app.repo)),
+        cell(String(LISTS.reduce((sum, [list]) => sum + (app.checklists[list]?.length ?? 0), 0))),
+        cell(badge(last(app))),
+        cell(
+          el('div', { className: 'row' },
+            el('button', { className: 'small primary', textContent: 'Command', onclick: () => newCommand(app.id) }),
+            link(`#/apps/${app.id}`, 'Edit', 'button small'),
+            el('button', {
+              className: 'small',
+              textContent: app.paused ? 'Resume' : 'Pause',
+              onclick: run(async () => {
+                await api(`apps/${app.id}`, { method: 'PUT', body: { paused: !app.paused } });
+                await refresh();
+              }),
+            }),
+          ),
+        ),
+      ),
+    ),
+    'No apps yet. Use "+ Add app".', 5,
+  );
+}
+
+function newCommand(appId) {
+  location.hash = '#/commands';
+  setTimeout(() => {
+    $('#command-app').value = appId;
+    $('#command').focus();
+  });
+}
+
+function options(selector, items) {
+  const next = JSON.stringify(items);
+  if (drawn[selector] === next) return;
+  drawn[selector] = next;
+  const current = $(selector).value;
+  $(selector).replaceChildren(...items.map(([value, textContent]) => el('option', { value, textContent })));
+  if (items.some(([value]) => String(value) === current)) $(selector).value = current;
+}
+
+function renderCommands() {
+  options('#command-app', apps.map((app) => [app.id, app.name]));
+  fill(
+    '#jobs', jobs,
+    jobs.map((job) => {
+      const active = ACTIVE.includes(job.status);
+      return el('tr', {},
+        cell(`#${job.id}`),
+        cell(job.app_name),
+        cell(job.command.slice(0, 200)),
+        cell(badge(job.status)),
+        cell(
+          job.result && el('div', { textContent: job.result.slice(0, 300) }),
+          job.pr_url && externalLink(job.pr_url, 'Open pull request'),
+        ),
+        cell(
+          el('div', { className: 'row' },
+            link(`#/flow/${job.id}`, 'Watch', 'button small'),
+            el('button', {
+              className: 'small',
+              textContent: active ? 'Cancel' : 'Run again',
+              onclick: run(async () => {
+                let note = '';
+                if (!active) {
+                  note = prompt('Optional note or answer for the agents:', '');
+                  if (note === null) return;
+                }
+                await api(`jobs/${job.id}/${active ? 'cancel' : 'requeue'}`, { method: 'POST', body: { note } });
+                await refresh();
+              }),
+            }),
+          ),
+        ),
+      );
+    }),
+    'No commands yet.', 6,
+  );
+}
+
+function renderFlow() {
+  options(
+    '#flow-job',
+    jobs.map((job) => [job.id, `#${job.id} ${job.app_name}: ${job.command.slice(0, 60)} (${job.status})`]),
+  );
+  if (flow.currentJob()) $('#flow-job').value = flow.currentJob();
+}
+
+/** One card of checkboxes: the usual items plus the app's own, ticked when the app uses them. */
+function checklistCard(list, label, available, chosen) {
+  const box = el('div');
+  const item = (text, checked) =>
+    el('label', { className: 'check' }, el('input', { type: 'checkbox', name: list, value: text, checked }), el('span', { textContent: text }));
+  box.append(...[...new Set([...available, ...chosen])].map((text) => item(text, chosen.includes(text))));
+  const input = el('input', { placeholder: 'Add your own item', maxLength: 300 });
+  const add = () => {
+    const value = input.value.trim();
+    if (value) box.append(item(value, true));
+    input.value = '';
+  };
+  input.onkeydown = (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      add();
+    }
+  };
+  return el('div', { className: 'card' }, el('h2', { textContent: label }), box,
+    el('div', { className: 'add-item' }, input, el('button', { type: 'button', textContent: 'Add', onclick: add })));
+}
+
+async function openAppForm(id) {
+  editing = null;
+  $('#app-checklists').replaceChildren();
+  const templates = await api('checklists');
+  const app = apps.find((item) => item.id === id);
+  editing = app?.id ?? null;
+  const form = $('#app-form');
+  form.reset();
+  if (app) for (const field of ['name', 'repo', 'description']) form.elements[field].value = app[field];
+  $('#start-row').hidden = Boolean(app);
+  $('#app-checklists').replaceChildren(
+    ...LISTS.map(([list, label]) => checklistCard(list, label, templates[list], app ? app.checklists[list] ?? [] : templates[list])),
+  );
+}
+
+async function openChecklists() {
+  const templates = await api('checklists');
+  $('#templates').replaceChildren(
+    ...LISTS.map(([list, label]) =>
+      el('div', { className: 'card' },
+        el('h2', { textContent: label }),
+        el('textarea', { name: list, rows: 8, value: templates[list].join('\n') }),
+      ),
+    ),
+  );
+}
+
+/* ----------------------------------------------------------------- router */
+
+function parseRoute() {
+  const [view = '', id] = location.hash.replace(/^#\//, '').split('/');
+  return { view: TITLES[view] ? view : 'dashboard', id };
+}
+
+function render() {
+  const { view, id } = parseRoute();
+  if (view === 'dashboard') renderDashboard();
+  if (view === 'apps' && !id) renderApps();
+  if (view === 'commands') renderCommands();
+  if (view === 'flow') renderFlow();
+}
+
+async function navigate() {
+  const { view, id } = parseRoute();
+  const screen = view === 'apps' && id ? 'app-form' : view;
+  $('#notice').hidden = true;
+  document.querySelectorAll('[data-view]').forEach((section) => (section.hidden = section.dataset.view !== screen));
+  document.querySelectorAll('[data-nav]').forEach((item) => {
+    if (item.dataset.nav === view) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  });
+  $('#title').textContent = screen === 'app-form' ? (id === 'new' ? 'Add app' : 'Edit app') : TITLES[view];
+  $('#actions').replaceChildren(...(screen === 'apps' ? [link('#/apps/new', '+ Add app', 'button primary')] : []));
+  render();
+  if (screen === 'app-form') await openAppForm(Number(id));
+  if (view === 'checklists') await openChecklists();
+  if (view === 'flow') {
+    await flow.watch(Number(id) || flow.currentJob() || jobs[0]?.id || null, api);
+    renderFlow();
+  }
 }
 
 async function refresh() {
   [apps, jobs] = await Promise.all([api('apps'), api('jobs')]);
   $('#login').hidden = true;
   $('#main').hidden = false;
-  renderApps();
-  renderJobs();
-  if (selected) await poll();
+  render();
+  if (parseRoute().view === 'flow') await flow.poll(api);
 }
 
-function renderApps() {
-  if (!changed('apps', apps)) return;
-  $('#apps').replaceChildren(
-    ...apps.map((app) =>
-      el('li', {},
-        el('strong', { textContent: app.name }),
-        el('div', { className: 'hint', textContent: `${app.repo}${app.paused ? ' · paused' : ''}` }),
-        el('div', { className: 'row' },
-          el('button', { className: 'small', textContent: 'Edit', onclick: () => openForm(app) }),
-          el('button', {
-            className: 'small',
-            textContent: app.paused ? 'Resume' : 'Pause',
-            onclick: run(async () => {
-              await api(`apps/${app.id}`, { method: 'PUT', body: { paused: !app.paused } });
-              await refresh();
-            }),
-          }),
-        ),
-      ),
-    ),
-  );
-  const select = $('#command-app');
-  const current = select.value;
-  select.replaceChildren(...apps.map((app) => el('option', { value: app.id, textContent: app.name })));
-  if (current) select.value = current;
+async function start() {
+  await refresh();
+  signedIn = true;
+  await navigate();
 }
 
-function renderJobs() {
-  // Keep keyboard focus: do not rebuild the list while the owner is inside it.
-  if ($('#jobs').contains(document.activeElement) || !changed('jobs', [jobs, selected])) return;
-  $('#jobs').replaceChildren(
-    ...jobs.map((job) => {
-      const active = ['queued', 'running'].includes(job.status);
-      return el('li', { className: job.id === selected ? 'selected' : '' },
-        el('button', { className: 'open', onclick: run(() => select(job.id)) },
-          el('span', { className: `badge ${job.status}`, textContent: job.status }),
-          el('span', { textContent: `#${job.id} ${job.app_name}: ${job.command.slice(0, 90)}` }),
-        ),
-        job.result && el('div', { className: 'hint', textContent: job.result.slice(0, 300) }),
-        el('div', { className: 'row' },
-          job.pr_url && el('a', { href: job.pr_url, target: '_blank', rel: 'noopener noreferrer', textContent: 'Open pull request' }),
-          el('button', {
-            className: 'small',
-            textContent: active ? 'Cancel' : 'Run again',
-            onclick: run(async () => {
-              let note = '';
-              if (!active) {
-                note = prompt('Optional note or answer for the agents:', '');
-                if (note === null) return;
-              }
-              await api(`jobs/${job.id}/${active ? 'cancel' : 'requeue'}`, { method: 'POST', body: { note } });
-              document.activeElement.blur();
-              await refresh();
-            }),
-          }),
-        ),
-      );
-    }),
-  );
-}
-
-function openForm(app) {
-  editing = app?.id ?? null;
-  const form = $('#app-form');
-  form.reset();
-  $('#app-form-title').textContent = app ? `Edit ${app.name}` : 'New app';
-  if (app) {
-    for (const field of ['name', 'repo', 'description']) form.elements[field].value = app[field];
-    for (const list of LISTS) form.elements[list].value = (app.checklists[list] ?? []).join('\n');
-  }
-  form.hidden = false;
-  form.elements.name.focus();
-}
-
-function resetFlow() {
-  playback += 1;
-  playlist = [];
-  playing = false;
-  document.querySelectorAll('.agent').forEach((node) => node.setAttribute('class', 'agent'));
-  $('#packet').setAttribute('cx', -40);
-  $('#packet').setAttribute('cy', -40);
-  $('#timeline').replaceChildren();
-  $('#checklist').replaceChildren();
-}
-
-async function select(id) {
-  selected = id;
-  events = [];
-  lastEvent = 0;
-  resetFlow();
-  $('#speech').textContent = 'Waiting for the laptop to pick this up.';
-  $('#flow-title').textContent = `Command #${id}`;
-  $('#replay').hidden = false;
-  document.activeElement.blur();
-  renderJobs();
-  await poll();
-}
-
-async function poll() {
-  const id = selected;
-  const fresh = await api(`events?job=${id}&after=${lastEvent}`);
-  if (id !== selected || !fresh.length || fresh[0].id <= lastEvent) return;
-  lastEvent = fresh.at(-1).id;
-  events.push(...fresh);
-  playlist.push(...fresh);
-  play();
-}
-
-const node = (role) => document.querySelector(`.agent[data-role="${role}"]`);
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function move(from, to, type) {
-  const packet = $('#packet');
-  packet.setAttribute('class', type);
-  const [x1, y1] = POSITIONS[from];
-  const [x2, y2] = POSITIONS[to];
-  if (reducedMotion) return Promise.resolve();
-  return new Promise((resolve) => {
-    const started = performance.now();
-    const step = (time) => {
-      const progress = Math.min((time - started) / 900, 1);
-      const eased = progress < 0.5 ? 2 * progress * progress : 1 - (-2 * progress + 2) ** 2 / 2;
-      packet.setAttribute('cx', x1 + (x2 - x1) * eased);
-      packet.setAttribute('cy', y1 + (y2 - y1) * eased);
-      if (progress < 1 && !document.hidden) requestAnimationFrame(step);
-      else resolve();
-    };
-    requestAnimationFrame(step);
-  });
-}
-
-async function show(event, token) {
-  $('#timeline').prepend(
-    el('li', {},
-      el('time', { textContent: new Date(event.at).toLocaleTimeString() }),
-      el('span', { className: `badge ${event.type === 'rejected' ? 'fail' : ''}`, textContent: event.type }),
-      el('span', { textContent: event.message }),
-    ),
-  );
-  for (const item of event.data?.checklist ?? []) {
-    $('#checklist').prepend(
-      el('li', {},
-        el('span', { className: `badge ${item.passed ? 'pass' : 'fail'}`, textContent: item.passed ? 'pass' : 'fail' }),
-        el('span', { textContent: `${event.stage}: ${item.item}` }),
-        el('div', { className: 'hint', textContent: item.evidence }),
-      ),
-    );
-  }
-  $('#speech').textContent = [event.from && event.to ? `${event.from} → ${event.to}` : event.from ?? event.to, event.message]
-    .filter(Boolean)
-    .join(': ');
-
-  document.querySelectorAll('.agent.active').forEach((item) => item.classList.remove('active'));
-  if (POSITIONS[event.from] && POSITIONS[event.to] && event.from !== event.to) await move(event.from, event.to, event.type);
-  if (token !== playback) return;
-  if (event.type === 'approved') node(event.from === 'GATEKEEPER' ? { PLAN: 'PLANNER', DESIGN: 'DESIGNER', IMPLEMENT: 'IMPLEMENTER' }[event.stage] : event.from)?.setAttribute('class', 'agent approved');
-  if (event.type === 'rejected') node(event.to)?.setAttribute('class', 'agent rejected');
-  else if (!['done', 'blocked', 'failed', 'cancelled'].includes(event.type)) node(event.to ?? event.from)?.classList.add('active');
-}
-
-async function play() {
-  if (playing) return;
-  playing = true;
-  const token = playback;
-  while (playlist.length && token === playback) {
-    // Catch up instantly when far behind; animate only the recent steps.
-    const fast = playlist.length > 12;
-    await show(playlist.shift(), token);
-    if (!fast) await wait(reducedMotion ? 100 : 600);
-  }
-  if (token === playback) playing = false;
-}
+/* ----------------------------------------------------------------- events */
 
 $('#login').onsubmit = async (event) => {
   event.preventDefault();
@@ -244,7 +296,7 @@ $('#login').onsubmit = async (event) => {
   try {
     await api('login', { method: 'POST', body: { password: $('#password').value } });
     $('#password').value = '';
-    await refresh();
+    await start();
   } catch (error) {
     $('#login-error').textContent = error.message;
   }
@@ -253,35 +305,57 @@ $('#logout').onclick = run(async () => {
   await api('logout', { method: 'POST', body: {} });
   showLogin();
 });
-$('#new-app').onclick = () => openForm(null);
-$('#close-form').onclick = () => ($('#app-form').hidden = true);
+
 $('#app-form').onsubmit = run(async () => {
-  const fields = $('#app-form').elements;
+  const form = $('#app-form');
   const body = {
-    name: fields.name.value,
-    repo: fields.repo.value.trim(),
-    description: fields.description.value,
+    name: form.elements.name.value,
+    // Accept a full GitHub URL as well as owner/name.
+    repo: form.elements.repo.value.trim().replace(/^https:\/\/github\.com\//i, '').replace(/(\.git)?\/*$/i, ''),
+    description: form.elements.description.value,
     checklists: Object.fromEntries(
-      LISTS.map((list) => [list, fields[list].value.split('\n').map((line) => line.trim()).filter(Boolean)]),
+      LISTS.map(([list]) => [list, [...form.querySelectorAll(`input[name="${list}"]:checked`)].map((box) => box.value)]),
     ),
   };
-  await api(editing ? `apps/${editing}` : 'apps', { method: editing ? 'PUT' : 'POST', body });
-  $('#app-form').hidden = true;
-  await refresh();
+  const creating = !editing;
+  const saved = await api(creating ? 'apps' : `apps/${editing}`, { method: creating ? 'POST' : 'PUT', body });
+  if (creating && form.elements.start.checked) {
+    const command = `Build "${body.name}" as described for this app and satisfy every checklist item.`;
+    const job = await api('jobs', { method: 'POST', body: { appId: saved.id, command } });
+    await refresh();
+    location.hash = `#/flow/${job.id}`;
+  } else {
+    await refresh();
+    location.hash = '#/apps';
+  }
 });
+
 $('#command-form').onsubmit = run(async () => {
   const { id } = await api('jobs', { method: 'POST', body: { appId: Number($('#command-app').value), command: $('#command').value } });
   $('#command').value = '';
   await refresh();
-  await select(id);
+  location.hash = `#/flow/${id}`;
 });
-$('#replay').onclick = () => {
-  resetFlow();
-  playlist = [...events];
-  play();
-};
+
+$('#template-form').onsubmit = run(async () => {
+  const fields = $('#template-form').elements;
+  const checklists = Object.fromEntries(
+    LISTS.map(([list]) => [list, fields[list].value.split('\n').map((line) => line.trim()).filter(Boolean)]),
+  );
+  await api('checklists', { method: 'PUT', body: { checklists } });
+  await openChecklists();
+});
+$('#reset-templates').onclick = run(async () => {
+  if (!confirm('Replace your checklists with the defaults?')) return;
+  await api('checklists', { method: 'PUT', body: { reset: true } });
+  await openChecklists();
+});
+
+$('#flow-job').onchange = () => (location.hash = `#/flow/${$('#flow-job').value}`);
+$('#replay').onclick = flow.replay;
+window.onhashchange = () => signedIn && navigate().catch(report);
 
 setInterval(() => {
-  if (!document.hidden && !$('#main').hidden) refresh().catch(report);
+  if (signedIn && !document.hidden) refresh().catch(report);
 }, 3000);
-refresh().catch(() => showLogin());
+start().catch(showLogin);
